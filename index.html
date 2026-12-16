@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>배달매장 손익·광고비 진단기 — 컴퓨터 잘 몰라도 따라만 하면 됩니다</title>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg: #f4f1ea;
+    --surface: #ffffff;
+    --surface-sub: #f8f6f1;
+    --receipt-bg: #fffdf8;
+    --text: #191816;
+    --text-sub: #57534e;
+    --text-muted: #8c857d;
+    --border: #e7e2d8;
+    --border-dashed: #d6cfc2;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --good: #15803d;
+    --good-soft: #dcfce7;
+    --warn: #b45309;
+    --warn-soft: #fef3c7;
+    --danger: #dc2626;
+    --danger-soft: #fee2e2;
+    --chip-bg: #f1efe9;
+    --chip-active: #e4e0d6;
+    --shadow: 0 2px 10px rgba(25, 24, 22, 0.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121110;
+      --surface: #1e1c1a;
+      --surface-sub: #272420;
+      --receipt-bg: #1a1816;
+      --text: #f5f2eb;
+      --text-sub: #d6d0c4;
+      --text-muted: #8a837a;
+      --border: #322e29;
+      --border-dashed: #453f38;
+      --accent: #60a5fa;
+      --accent-soft: rgba(59, 130, 246, 0.16);
+      --good: #4ade80;
+      --good-soft: rgba(34, 197, 94, 0.15);
+      --warn: #fbbf24;
+      --warn-soft: rgba(245, 158, 11, 0.16);
+      --danger: #f87171;
+      --danger-soft: rgba(239, 68, 68, 0.16);
+      --chip-bg: #2b2723;
+      --chip-active: #3a342f;
+      --shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--text);
+    font-family: "Pretendard", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 16px 16px calc(40px + env(safe-area-inset-bottom));
+  }
+
+  /* Hero */
+  .hero {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 18px 16px;
+    box-shadow: var(--shadow);
+    margin-bottom: 14px;
+  }
+  .trust-row {
+    display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px;
+  }
+  .trust-badge {
+    font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 999px;
+    background: var(--good-soft); color: var(--good);
+  }
+  .trust-badge.blue { background: var(--accent-soft); color: var(--accent); }
+  .hero h1 {
+    margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.35;
+  }
+  .hero .sub {
+    margin-top: 6px; font-size: 13px; color: var(--text-sub); line-height: 1.5;
+  }
+
+  /* Guide Card (1화면 1행동) */
+  .guide-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 16px;
+    box-shadow: var(--shadow);
+    margin-bottom: 16px;
+  }
+  .guide-top {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px;
+  }
+  .guide-top h2 { margin: 0; font-size: 15px; font-weight: 800; }
+  .sample-btn {
+    border: 1px solid var(--border); background: var(--surface-sub); color: var(--text-sub);
+    font-family: inherit; font-size: 12px; font-weight: 700;
+    padding: 6px 10px; border-radius: 999px; cursor: pointer;
+  }
+  .plat-tabs {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px;
+  }
+  .plat-btn {
+    border: 1px solid var(--border); background: var(--surface-sub); color: var(--text-sub);
+    font-family: inherit; font-size: 13px; font-weight: 700;
+    padding: 10px 6px; border-radius: 12px; cursor: pointer; text-align: center;
+  }
+  .plat-btn.active {
+    border-color: var(--accent); background: var(--accent-soft); color: var(--accent);
+  }
+  .plat-btn .done-dot {
+    display: inline-block; margin-left: 4px; color: var(--good); font-weight: 800;
+  }
+
+  .step-box {
+    background: var(--surface-sub);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+  }
+  .step-progress {
+    font-size: 12px; font-weight: 700; color: var(--accent); margin-bottom: 6px;
+  }
+  .step-title {
+    font-size: 17px; font-weight: 800; line-height: 1.4; margin-bottom: 8px;
+  }
+  .step-desc {
+    font-size: 14px; color: var(--text-sub); line-height: 1.55; margin-bottom: 14px;
+  }
+  .step-actions {
+    display: flex; gap: 8px; align-items: center;
+  }
+  .btn-prev {
+    border: 1px solid var(--border); background: var(--surface); color: var(--text-sub);
+    font-family: inherit; font-size: 14px; font-weight: 700;
+    padding: 12px 14px; border-radius: 12px; cursor: pointer;
+  }
+  .btn-next, .upload-label {
+    flex: 1; border: 0; background: var(--accent); color: #fff;
+    font-family: inherit; font-size: 15px; font-weight: 800;
+    padding: 13px 14px; border-radius: 12px; cursor: pointer; text-align: center;
+    display: inline-block;
+  }
+  .planb-toggle {
+    margin-top: 10px; width: 100%; border: 0; background: transparent;
+    color: var(--text-muted); font-family: inherit; font-size: 12px; font-weight: 700;
+    text-decoration: underline; cursor: pointer; padding: 6px 0;
+  }
+  .planb-box {
+    display: none; margin-top: 10px; padding: 12px;
+    background: var(--surface); border: 1px dashed var(--border-dashed); border-radius: 12px;
+  }
+  .planb-box.open { display: block; }
+  .planb-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+  .mini-input {
+    width: 100%; padding: 10px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--surface-sub); color: var(--text); font-family: inherit; font-size: 14px; font-weight: 700;
+  }
+  .btn-apply {
+    width: 100%; border: 0; background: var(--text); color: var(--surface);
+    font-family: inherit; font-size: 13px; font-weight: 800;
+    padding: 10px; border-radius: 10px; cursor: pointer;
+  }
+  .status-msg {
+    margin-top: 10px; padding: 10px 12px; border-radius: 10px;
+    font-size: 13px; font-weight: 600; line-height: 1.45; display: none;
+  }
+  .status-msg.show { display: block; }
+  .status-msg.ok { background: var(--good-soft); color: var(--good); }
+  .status-msg.err { background: var(--danger-soft); color: var(--danger); }
+
+  /* Tabs */
+  .tabs {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+    background: var(--surface-sub); padding: 5px; border-radius: 14px;
+    border: 1px solid var(--border); margin-bottom: 14px;
+  }
+  .tab-btn {
+    border: 0; background: transparent; color: var(--text-sub);
+    font-family: inherit; font-size: 13px; font-weight: 700;
+    padding: 11px 8px; border-radius: 10px; cursor: pointer;
+  }
+  .tab-btn.tab-cash.active { background: var(--accent-soft); color: var(--accent); }
+  .tab-btn.tab-pnl.active { background: var(--good-soft); color: var(--good); }
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* Summary Banner */
+  .summary-box {
+    background: var(--surface); border: 1px solid var(--border);
+    border-top: 3px solid var(--accent); border-radius: 16px;
+    padding: 16px; box-shadow: var(--shadow); margin-bottom: 14px;
+  }
+  .summary-top {
+    display: flex; justify-content: space-between; align-items: baseline;
+    flex-wrap: wrap; gap: 6px 10px; margin-bottom: 12px;
+  }
+  .summary-label { font-size: 13px; font-weight: 700; color: var(--text-sub); }
+  .summary-main { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; }
+  .summary-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+    padding-top: 10px; border-top: 1px dashed var(--border-dashed);
+  }
+  .sg-item .k { font-size: 11px; color: var(--text-muted); margin-bottom: 2px; }
+  .sg-item .v { font-size: 14px; font-weight: 800; }
+
+  /* Platform Cards */
+  .card-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  .p-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; padding: 16px; box-shadow: var(--shadow);
+  }
+  .p-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .p-title { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 800; }
+  .p-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .dot-coupang { background: #00a7e1; }
+  .dot-baemin { background: #2ac1bc; }
+  .dot-yogiyo { background: #fa0050; }
+  .badge { font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 999px; white-space: nowrap; }
+  .badge-good { background: var(--good-soft); color: var(--good); }
+  .badge-warn { background: var(--warn-soft); color: var(--warn); }
+  .badge-danger { background: var(--danger-soft); color: var(--danger); }
+  .p-rows { display: flex; flex-direction: column; gap: 7px; }
+  .p-row { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; }
+  .p-row .k { color: var(--text-sub); }
+  .p-row .v { font-weight: 700; }
+  .p-row.total {
+    margin-top: 4px; padding-top: 9px; border-top: 1px dashed var(--border-dashed);
+    font-size: 15px; font-weight: 800;
+  }
+  .inline-note {
+    margin-top: 10px; padding: 10px 12px; border-radius: 10px;
+    background: var(--surface-sub); font-size: 12px; color: var(--text-sub); line-height: 1.5;
+  }
+  .inline-note.warn { background: var(--warn-soft); color: var(--warn); }
+  .inline-note.danger { background: var(--danger-soft); color: var(--danger); }
+
+  .sub-shops { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 10px; }
+  @media (min-width: 560px) { .sub-shops { grid-template-columns: 1fr 1fr; } }
+  .sub-shop {
+    background: var(--surface-sub); border: 1px solid var(--border);
+    border-radius: 12px; padding: 10px 12px;
+  }
+  .sub-shop-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .sub-shop-name { font-size: 13px; font-weight: 800; }
+
+  .next-btn {
+    margin-top: 14px; width: 100%; border: 0; background: var(--accent); color: #fff;
+    font-family: inherit; font-size: 15px; font-weight: 800; padding: 14px; border-radius: 14px; cursor: pointer;
+  }
+
+  /* Screen 2: Receipt + Inputs */
+  .receipt-layout { display: grid; grid-template-columns: 1fr; gap: 14px; }
+  @media (min-width: 720px) {
+    .receipt-layout { grid-template-columns: 1.05fr 0.95fr; align-items: start; }
+  }
+  .receipt {
+    background: var(--receipt-bg); border: 1px solid var(--border);
+    border-top: 3px solid var(--good); border-radius: 16px; padding: 18px 16px; box-shadow: var(--shadow);
+  }
+  .receipt-head {
+    text-align: center; padding-bottom: 12px; margin-bottom: 12px;
+    border-bottom: 2px dashed var(--border-dashed);
+  }
+  .receipt-head .r-title { font-size: 17px; font-weight: 800; }
+  .receipt-head .r-sub { font-size: 12px; color: var(--text-muted); margin-top: 3px; }
+  .r-line { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 0; font-size: 13px; }
+  .r-line .k { color: var(--text-sub); }
+  .r-line .k small { display: block; font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+  .r-line .v { font-weight: 700; white-space: nowrap; }
+  .r-line.minus .v { color: var(--danger); }
+  .r-line.subtotal {
+    margin: 6px 0; padding: 9px 0;
+    border-top: 1px dashed var(--border-dashed); border-bottom: 1px dashed var(--border-dashed);
+    font-weight: 800; font-size: 14px;
+  }
+  .r-final {
+    margin-top: 12px; padding: 14px 12px; border-radius: 12px;
+    background: var(--good-soft); color: var(--good);
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  }
+  .r-final.loss { background: var(--danger-soft); color: var(--danger); }
+  .r-final .lbl { font-size: 14px; font-weight: 800; }
+  .r-final .lbl small { display: block; font-size: 12px; font-weight: 700; margin-top: 2px; }
+  .r-final .amt { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+
+  .vat-toggle {
+    width: 100%; border: 0; background: var(--surface-sub); color: var(--text-sub);
+    font-family: inherit; font-size: 12px; font-weight: 700; padding: 8px 10px;
+    border-radius: 8px; cursor: pointer; display: flex; justify-content: space-between; margin: 4px 0;
+  }
+  .vat-detail {
+    display: none; padding: 8px 10px; background: var(--surface-sub);
+    border-radius: 8px; margin-bottom: 6px; font-size: 12px;
+  }
+  .vat-detail.open { display: block; }
+
+  .inputs-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; padding: 16px; box-shadow: var(--shadow);
+  }
+  .inputs-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .inputs-head h2 { margin: 0; font-size: 15px; font-weight: 800; }
+  .reset-btn {
+    border: 1px solid var(--border); background: var(--surface-sub); color: var(--text-sub);
+    font-family: inherit; font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 8px; cursor: pointer;
+  }
+  .field { margin-bottom: 14px; }
+  .field-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  .field-top label { font-size: 13px; font-weight: 700; }
+  .field-top .hint { font-size: 11px; color: var(--text-muted); }
+  .toss-input {
+    display: flex; align-items: center; background: var(--surface-sub);
+    border: 1px solid var(--border); border-radius: 12px; padding: 0 12px;
+  }
+  .toss-input input {
+    width: 100%; border: 0; background: transparent; color: var(--text);
+    font-family: inherit; font-size: 16px; font-weight: 700; padding: 11px 4px 11px 0; outline: none;
+  }
+  .toss-input .unit { font-size: 13px; font-weight: 700; color: var(--text-muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+  .chip {
+    border: 0; background: var(--chip-bg); color: var(--text-sub);
+    font-family: inherit; font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 999px; cursor: pointer;
+  }
+  .chip.clear { color: var(--danger); }
+  .range-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+  .range-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+  .alloc-box {
+    margin-top: 8px; padding: 10px 12px; border-radius: 10px;
+    background: var(--accent-soft); color: var(--accent); font-size: 12px; line-height: 1.5; font-weight: 600;
+  }
+
+  /* Feedback Box */
+  .fb-card {
+    margin-top: 16px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; padding: 16px; box-shadow: var(--shadow);
+  }
+  .fb-card h3 { margin: 0 0 6px; font-size: 15px; font-weight: 800; }
+  .fb-card p { margin: 0 0 10px; font-size: 12px; color: var(--text-sub); line-height: 1.45; }
+  .fb-textarea {
+    width: 100%; min-height: 68px; border: 1px solid var(--border); border-radius: 12px;
+    background: var(--surface-sub); color: var(--text); font-family: inherit; font-size: 13px;
+    padding: 10px; resize: vertical; margin-bottom: 8px;
+  }
+  .fb-btn {
+    width: 100%; border: 0; background: var(--text); color: var(--surface);
+    font-family: inherit; font-size: 13px; font-weight: 800; padding: 11px; border-radius: 10px; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <!-- Hero -->
+  <header class="hero">
+    <div class="trust-row">
+      <span class="trust-badge">🔒 서버 전송 0% · 내 기기 안에서만 계산</span>
+      <span class="trust-badge blue">완전 무료 · 로그인 없음</span>
+    </div>
+    <h1>컴퓨터 잘 몰라도 따라만 하면 됩니다</h1>
+    <div class="sub">배달앱 정산 파일만 올리면, 통장에 얼마 들어오고 광고비가 과한지 1분 만에 숫자로 알려드려요.</div>
+  </header>
+
+  <!-- Step-by-Step Guide (1화면 1행동) -->
+  <section class="guide-card">
+    <div class="guide-top">
+      <h2>📥 1단계 · 정산 파일 넣기</h2>
+      <button type="button" class="sample-btn" onclick="loadSampleData()">예시(소곱놀이 11월) 체험</button>
+    </div>
+
+    <div class="plat-tabs">
+      <button type="button" class="plat-btn active" id="ptab-coupang" onclick="selectPlat('coupang')">쿠팡이츠<span class="done-dot" id="dot-coupang"></span></button>
+      <button type="button" class="plat-btn" id="ptab-baemin" onclick="selectPlat('baemin')">배달의민족<span class="done-dot" id="dot-baemin"></span></button>
+      <button type="button" class="plat-btn" id="ptab-yogiyo" onclick="selectPlat('yogiyo')">요기요<span class="done-dot" id="dot-yogiyo"></span></button>
+    </div>
+
+    <div class="step-box" id="step-box">
+      <div class="step-progress" id="step-progress">1 / 4 단계</div>
+      <div class="step-title" id="step-title"></div>
+      <div class="step-desc" id="step-desc"></div>
+      <div class="step-actions" id="step-actions"></div>
+      <input type="file" id="file-input" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleFileSelect(event)">
+    </div>
+
+    <button type="button" class="planb-toggle" onclick="togglePlanB()">파일 받기 어려우시면? 숫자 2칸만 직접 입력하기 ▾</button>
+    <div class="planb-box" id="planb-box">
+      <div class="planb-grid">
+        <input type="text" inputmode="numeric" id="pb-order" class="mini-input" placeholder="총 주문금액 (원)">
+        <input type="text" inputmode="numeric" id="pb-dep" class="mini-input" placeholder="통장 입금액 (원)">
+      </div>
+      <button type="button" class="btn-apply" onclick="applyPlanB()">선택한 플랫폼에 2칸 숫자 바로 넣기</button>
+    </div>
+
+    <div class="status-msg" id="upload-status"></div>
+  </section>
+
+  <!-- Result Tabs -->
+  <nav class="tabs" role="tablist">
+    <button id="tab-cash" class="tab-btn tab-cash active" onclick="switchTab('cash')">1장 · 통장 들어온 돈</button>
+    <button id="tab-pnl" class="tab-btn tab-pnl" onclick="switchTab('pnl')">2장 · 진짜 남는 돈 (영수증)</button>
+  </nav>
+
+  <!-- Panel 1: Cashflow -->
+  <section id="panel-cash" class="panel active">
+    <div class="summary-box">
+      <div class="summary-top">
+        <span class="summary-label" id="sum-title">통장 입금 합계 (예시 체험 중)</span>
+        <span class="summary-main" id="sum-deposit">4,704,771원</span>
+      </div>
+      <div class="summary-grid">
+        <div class="sg-item">
+          <div class="k">총 주문금액</div>
+          <div class="v" id="sum-order">5,891,000원</div>
+        </div>
+        <div class="sg-item">
+          <div class="k">100원 팔면 입금</div>
+          <div class="v" id="sum-rate">80원</div>
+        </div>
+        <div class="sg-item">
+          <div class="k">마케팅비 합계</div>
+          <div class="v" id="sum-mkt">132,428원</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card-grid" id="platform-cards"></div>
+
+    <button class="next-btn" onclick="switchTab('pnl')">2장 · 진짜 남는 돈 계산하러 가기 →</button>
+  </section>
+
+  <!-- Panel 2: P&L Receipt + Inputs -->
+  <section id="panel-pnl" class="panel">
+    <div class="receipt-layout">
+      <div class="receipt">
+        <div class="receipt-head">
+          <div class="r-title">🧾 내 매장 손익 영수증</div>
+          <div class="r-sub" id="r-subtitle">부가세 포함 기준 · 예시 데이터</div>
+        </div>
+
+        <div class="r-line">
+          <span class="k">① 총 주문금액</span>
+          <span class="v" id="r-order">5,891,000원</span>
+        </div>
+        <div class="r-line minus">
+          <span class="k">② 플랫폼 수수료·광고·할인</span>
+          <span class="v" id="r-fee">-1,186,229원</span>
+        </div>
+        <div class="r-line subtotal">
+          <span class="k" id="r-dep-lbl">통장 실입금 (100원 중 80원)</span>
+          <span class="v" id="r-dep">4,704,771원</span>
+        </div>
+
+        <div class="r-line minus">
+          <span class="k">③ 가게배달 대행비 추정<small id="r-agency-sub">가게배달 건수 × 4,950원(부가세 포함)</small></span>
+          <span class="v" id="r-agency">-54,450원</span>
+        </div>
+        <div class="r-line minus">
+          <span class="k">④ 원재료비 (<span id="r-mat-pct">37</span>%)<small>메인재료·부재료·포장비</small></span>
+          <span class="v" id="r-mat-amt">-2,179,670원</span>
+        </div>
+        <div class="r-line minus">
+          <span class="k">⑤ 부가세 예상 차감</span>
+          <span class="v" id="r-vat">-426,251원</span>
+        </div>
+
+        <button class="vat-toggle" type="button" onclick="toggleVat()">
+          <span>부가세 산출 상세 내역</span>
+          <span id="vat-arrow">펼치기 ▾</span>
+        </button>
+        <div class="vat-detail" id="vat-detail">
+          <div class="r-line"><span class="k">매출 부가세 (주문금액 ÷ 11)</span><span class="v" id="v-out">535,545원</span></div>
+          <div class="r-line minus"><span class="k">플랫폼 매입 부가세 공제</span><span class="v" id="v-in">-109,294원</span></div>
+          <div class="r-line subtotal"><span class="k">낼 부가세 (참고)</span><span class="v" id="v-net">426,251원</span></div>
+        </div>
+
+        <div class="r-line subtotal">
+          <span class="k">월세·전기·인건비 등 빼기 전 남는 돈</span>
+          <span class="v" id="r-pre-sga">2,044,400원</span>
+        </div>
+
+        <div id="sga-lock-note" class="inline-note warn" style="display:none; margin: 8px 0;">
+          ℹ️ 현재 1개 플랫폼만 입력되어 있어요. 임대료·인건비까지 뺀 전체 가게 손익을 보시려면 다른 플랫폼이나 홀매출을 함께 넣어 주세요.
+        </div>
+
+        <div class="r-line minus"><span class="k">⑥ 임대료</span><span class="v" id="r-rent">0원</span></div>
+        <div class="r-line minus"><span class="k">⑦ 전기·가스·수도</span><span class="v" id="r-util">0원</span></div>
+        <div class="r-line minus"><span class="k">⑧ 기타 유지비</span><span class="v" id="r-etc">0원</span></div>
+        <div class="r-line minus">
+          <span class="k">⑨ 직원 인건비<small id="r-labor-sub">사장님 본인 인건비 제외 · 100% 반영</small></span>
+          <span class="v" id="r-labor">0원</span>
+        </div>
+
+        <div class="r-final" id="r-final-box">
+          <div class="lbl">
+            실제 남는 돈
+            <small id="r-margin-sub">100원 팔면 35원 남음</small>
+          </div>
+          <div class="amt" id="r-final-amt">2,044,400원</div>
+        </div>
+
+        <div class="inline-note warn" id="ad-shock-box" style="margin-top: 12px;"></div>
+      </div>
+
+      <!-- Inputs -->
+      <div class="inputs-card">
+        <div class="inputs-head">
+          <h2>✏️ 내 매장 숫자 입력 (6가지)</h2>
+          <button class="reset-btn" type="button" onclick="resetInputs()">초기화</button>
+        </div>
+
+        <div class="field">
+          <div class="field-top"><label for="in-mat">1. 재료비율</label><span class="hint">기본 37%</span></div>
+          <div class="toss-input">
+            <input type="number" id="in-mat" min="0" max="100" step="0.5" value="37" oninput="onMatInput()">
+            <span class="unit">%</span>
+          </div>
+          <div class="range-row"><input type="range" id="in-mat-range" min="15" max="65" step="0.5" value="37" oninput="onMatRange()"></div>
+        </div>
+
+        <div class="field">
+          <div class="field-top"><label for="in-rent">2. 임대료</label><span class="hint">월세·관리비</span></div>
+          <div class="toss-input"><input type="text" inputmode="numeric" id="in-rent" placeholder="예: 800,000" oninput="onMoneyInput('rent', this)"><span class="unit">원</span></div>
+          <div class="chips">
+            <button type="button" class="chip" onclick="addMoney('rent', 100000)">+10만</button>
+            <button type="button" class="chip" onclick="addMoney('rent', 500000)">+50만</button>
+            <button type="button" class="chip" onclick="addMoney('rent', 1000000)">+100만</button>
+            <button type="button" class="chip clear" onclick="clearMoney('rent')">지우기</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-top"><label for="in-util">3. 전기·가스·수도</label><span class="hint">월 공과금</span></div>
+          <div class="toss-input"><input type="text" inputmode="numeric" id="in-util" placeholder="예: 150,000" oninput="onMoneyInput('util', this)"><span class="unit">원</span></div>
+          <div class="chips">
+            <button type="button" class="chip" onclick="addMoney('util', 10000)">+1만</button>
+            <button type="button" class="chip" onclick="addMoney('util', 50000)">+5만</button>
+            <button type="button" class="chip clear" onclick="clearMoney('util')">지우기</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-top"><label for="in-etc">4. 기타 유지비</label><span class="hint">세무·통신 등</span></div>
+          <div class="toss-input"><input type="text" inputmode="numeric" id="in-etc" placeholder="예: 150,000" oninput="onMoneyInput('etc', this)"><span class="unit">원</span></div>
+          <div class="chips">
+            <button type="button" class="chip" onclick="addMoney('etc', 10000)">+1만</button>
+            <button type="button" class="chip" onclick="addMoney('etc', 50000)">+5만</button>
+            <button type="button" class="chip clear" onclick="clearMoney('etc')">지우기</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-top"><label for="in-hall">5. 홀매출 (선택)</label><span class="hint">인건비 배분용</span></div>
+          <div class="toss-input"><input type="text" inputmode="numeric" id="in-hall" placeholder="없으면 비워두기" oninput="onMoneyInput('hall', this)"><span class="unit">원</span></div>
+          <div class="chips">
+            <button type="button" class="chip" onclick="addMoney('hall', 100000)">+10만</button>
+            <button type="button" class="chip" onclick="addMoney('hall', 500000)">+50만</button>
+            <button type="button" class="chip clear" onclick="clearMoney('hall')">지우기</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-top"><label for="in-labor">6. 직원 인건비 (마지막)</label><span class="hint">본인 인건비 제외</span></div>
+          <div class="toss-input"><input type="text" inputmode="numeric" id="in-labor" placeholder="예: 2,000,000" oninput="onMoneyInput('labor', this)"><span class="unit">원</span></div>
+          <div class="chips">
+            <button type="button" class="chip" onclick="addMoney('labor', 100000)">+10만</button>
+            <button type="button" class="chip" onclick="addMoney('labor', 500000)">+50만</button>
+            <button type="button" class="chip" onclick="addMoney('labor', 1000000)">+100만</button>
+            <button type="button" class="chip clear" onclick="clearMoney('labor')">지우기</button>
+          </div>
+          <div class="alloc-box" id="alloc-info">홀매출이 0원이므로 직원 인건비 100%가 반영됩니다.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Ultra-simple feedback box -->
+  <section class="fb-card">
+    <h3>💬 어디서 막히셨나요?</h3>
+    <p>파일 받기나 화면 설명 중 헷갈린 부분을 적어 주시면 바로 쉽게 고칠게요. (서버 저장 X · 복사해서 댓글에 붙여넣기)</p>
+    <textarea id="fb-text" class="fb-textarea" placeholder="예: 배민 파일 받는 곳에서 막혔어요 / 광고비 설명이 좋아요"></textarea>
+    <button type="button" class="fb-btn" onclick="copyFeedback()">한 줄 후기 복사하기</button>
+  </section>
+</div>
+
+<script>
+  const GUIDES = {
+    coupang: [
+      { title: "네이버에서 '쿠팡이츠 사장님 포털' 검색", desc: "주소창에 치지 마시고, 네이버 검색창에 '쿠팡이츠 사장님 포털'을 검색해 로그인하세요." },
+      { title: "위쪽 메뉴에서 [매출 관리] → [매출내역서]", desc: "로그인 후 상단 메뉴의 '매출 관리'를 누르고 '매출내역서'로 들어가세요." },
+      { title: "지난달 기간 고르고 [엑셀 다운로드]", desc: "예: 지난달 1일~말일로 맞춘 뒤 '엑셀 다운로드' 버튼을 누르세요. (열어보지 않으셔도 돼요!)" },
+      { title: "방금 받은 쿠팡이츠 엑셀 파일 올리기", desc: "아래 버튼을 눌러 다운로드 폴더에 있는 .xlsx 파일을 그대로 골라 주세요.", upload: true }
+    ],
+    baemin: [
+      { title: "네이버에서 '배민셀프서비스' 검색", desc: "네이버 검색창에 '배민셀프서비스'를 검색해 로그인하세요." },
+      { title: "왼쪽 메뉴에서 [정산내역] 누르기", desc: "정산내역 화면에 총 주문금액과 입금금액이 바로 보입니다. (엑셀은 이메일 발송·생년월일 암호가 있어요)" },
+      { title: "이메일 엑셀 올리기 또는 2칸 입력", desc: "메일로 받은 복호화된 .xlsx 파일을 올리시거나, 아래 '숫자 2칸 직접 입력'을 쓰시면 10초 만에 끝납니다.", upload: true }
+    ],
+    yogiyo: [
+      { title: "네이버에서 '요기요 사장님 사이트' 검색", desc: "네이버 검색창에 '요기요 사장님 사이트'를 검색해 로그인하세요." },
+      { title: "위 메뉴바를 오른쪽 끝까지 밀어 [정산/세금]", desc: "'메뉴품절' 등이 있는 위쪽 메뉴를 오른쪽으로 밀면 '정산/세금' 메뉴가 나옵니다." },
+      { title: "[정산내역]에서 기간 고르고 [다운로드]", desc: "지난달 1일~말일로 맞춘 뒤 다운로드를 누르세요. 확인 팝업이 뜨면 [확인]을 누르면 됩니다." },
+      { title: "방금 받은 요기요 엑셀 파일 올리기", desc: "요기요 파일은 비밀번호가 없습니다. 아래 버튼으로 .xlsx 파일을 그대로 올려 주세요.", upload: true }
+    ]
+  };
+
+  let curPlat = 'coupang';
+  let curStep = 0;
+  let isSampleMode = true;
+
+  // Store per-platform parsed data
+  const DATA = {
+    coupang: null,
+    baemin: null,
+    yogiyo: null
+  };
+
+  const SAMPLE_DATA = {
+    coupang: { name: '쿠팡이츠', count: 99, order: 4280900, deposit: 3344787, ad: 67423, coupon: 5000, vatIn: 84659, agency: 0 },
+    baemin:  { name: '배달의민족', count: 23, order: 1252500, deposit: 1141073, ad: 0, coupon: 0, vatIn: 15225, agency: 49500 },
+    yogiyo:  { name: '요기요', count: 11, order: 357600, deposit: 218911, ad: 44205, coupon: 15800, vatIn: 9410, agency: 4950,
+      subShops: [
+        { name: '순살로구운 구가닭', count: 7, order: 179500, ad: 22688, coupon: 0, deposit: 113132 },
+        { name: '소곱창소곱놀이', count: 4, order: 178100, ad: 21517, coupon: 15800, deposit: 105779 }
+      ]
+    }
+  };
+
+  function fmt(n) { return Math.round(n).toLocaleString('ko-KR') + '원'; }
+  function parseNum(v) {
+    if (v == null || v === '') return 0;
+    if (typeof v === 'number') return v;
+    const s = String(v).replace(/[^0-9.-]/g, '');
+    return s ? parseFloat(s) : 0;
+  }
+
+  function renderStep() {
+    const steps = GUIDES[curPlat];
+    const s = steps[curStep];
+    document.getElementById('step-progress').textContent = `${curStep + 1} / ${steps.length} 단계`;
+    document.getElementById('step-title').textContent = s.title;
+    document.getElementById('step-desc').textContent = s.desc;
+    const act = document.getElementById('step-actions');
+    act.innerHTML = '';
+    if (curStep > 0) {
+      const prev = document.createElement('button');
+      prev.type = 'button'; prev.className = 'btn-prev'; prev.textContent = '← 이전';
+      prev.onclick = () => { curStep--; renderStep(); };
+      act.appendChild(prev);
+    }
+    if (s.upload) {
+      const lbl = document.createElement('label');
+      lbl.className = 'upload-label';
+      lbl.htmlFor = 'file-input';
+      lbl.textContent = '📂 정산 파일 선택하기 (.xlsx)';
+      act.appendChild(lbl);
+    } else {
+      const nxt = document.createElement('button');
+      nxt.type = 'button'; nxt.className = 'btn-next'; nxt.textContent = '다음 단계 →';
+      nxt.onclick = () => { curStep++; renderStep(); };
+      act.appendChild(nxt);
+    }
+  }
+
+  function selectPlat(p) {
+    curPlat = p; curStep = 0;
+    ['coupang', 'baemin', 'yogiyo'].forEach(k => {
+      document.getElementById('ptab-' + k).classList.toggle('active', k === p);
+    });
+    renderStep();
+  }
+
+  function showStatus(msg, isErr) {
+    const el = document.getElementById('upload-status');
+    el.textContent = msg;
+    el.className = 'status-msg show ' + (isErr ? 'err' : 'ok');
+  }
+
+  function clearRealIfSample() {
+    if (isSampleMode) {
+      isSampleMode = false;
+      DATA.coupang = null; DATA.baemin = null; DATA.yogiyo = null;
+    }
+  }
+
+  function handleFileSelect(ev) {
+    const file = ev.target.files && ev.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+        const parsed = parseWorkbook(curPlat, wb);
+        clearRealIfSample();
+        DATA[curPlat] = parsed;
+        document.getElementById('dot-' + curPlat).textContent = ' ✓';
+        showStatus(`✅ ${parsed.name} 파일 읽기 완료! (${parsed.count}건 · 주문 ${fmt(parsed.order)} → 입금 ${fmt(parsed.deposit)})`, false);
+        renderAll();
+      } catch (err) {
+        const msg = String(err && err.message || err);
+        if (/password|encrypt/i.test(msg)) {
+          showStatus('🔒 파일에 암호가 걸려 있어요. 아래 "숫자 2칸 직접 입력"을 쓰시면 암호 없이 10초 만에 계산됩니다!', true);
+          document.getElementById('planb-box').classList.add('open');
+        } else {
+          showStatus('⚠️ 파일 형식을 인식하지 못했어요: ' + msg + ' (아래 2칸 직접 입력을 이용해 보세요)', true);
+        }
+      }
+      ev.target.value = '';
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  function parseWorkbook(plat, wb) {
+    if (plat === 'coupang') {
+      const sheetName = wb.SheetNames.find(n => n !== 'Sheet1') || wb.SheetNames[0];
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: null });
+      let order = 0, dep = 0, cp = 0, ad = 0, vatIn = 0, cnt = 0;
+      for (let i = 3; i < rows.length; i++) {
+        const r = rows[i];
+        if (!r || !r[0]) continue;
+        cnt++;
+        order += parseNum(r[10]); // K: 주문금액
+        cp    += parseNum(r[13]); // N: 상점부담 쿠폰
+        vatIn += parseNum(r[32]) + parseNum(r[41]); // AG + AP 부가세액
+        ad    += parseNum(r[42]); // AQ: 최종 광고비 총액
+        dep   += parseNum(r[45]); // AT: 정산금액 산정후
+      }
+      if (cnt === 0) throw new Error('주문 내역을 찾지 못했습니다.');
+      return { name: '쿠팡이츠', count: cnt, order, deposit: dep, ad, coupon: cp, vatIn, agency: 0 };
+    }
+    if (plat === 'baemin') {
+      const ws = wb.Sheets['상세'] || wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null });
+      let order = 0, dep = 0, ad = 0, vatIn = 0, storeOrd = 0, cnt = 0;
+      for (let i = 5; i < rows.length; i++) {
+        const r = rows[i];
+        if (!r || !r[0]) continue;
+        cnt++;
+        const ord = parseNum(r[5]); // F: 바로결제주문금액
+        order += ord;
+        dep   += parseNum(r[25]); // Z: (H) 입금금액
+        ad    += Math.abs(parseNum(r[23])); // X: (F) 우리가게클릭
+        vatIn += Math.abs(parseNum(r[22])); // W: (E) 부가세
+        if (parseNum(r[8]) !== 0) storeOrd += ord; // I: 가게배달중개이용료
+      }
+      if (cnt === 0) throw new Error('상세 시트 내역을 찾지 못했습니다.');
+      const estAgency = storeOrd > 0 ? Math.max(1, Math.round(storeOrd / 60000)) * 4950 : 0;
+      return { name: '배달의민족', count: cnt, order, deposit: dep, ad, coupon: 0, vatIn, agency: estAgency };
+    }
+    if (plat === 'yogiyo') {
+      const sumWs = wb.Sheets['요약'];
+      const detWs = wb.Sheets['상세 거래내역'];
+      if (!sumWs || !detWs) throw new Error('요기요 요약/상세 시트를 찾지 못했습니다.');
+      const sRows = XLSX.utils.sheet_to_json(sumWs, { header: 1, defval: null });
+      let order = 0, dep = 0, ad = 0, cp = 0, vatIn = 0;
+      for (const r of sRows) {
+        if (!r) continue;
+        const code = String(r[0] || '').trim();
+        const label = String(r[1] || '').trim();
+        const val = parseNum(r[3] != null ? r[3] : r[2]);
+        if (code === 'A') order = val;
+        if (code === 'F') dep = val;
+        if (code === 'C-11' || code === 'C-12') ad += val;
+        if (['C-1','C-4','C-5','C-6','C-7','C-15'].includes(code)) cp += val;
+        if (label === '총부가세액') vatIn = parseNum(r[1] === '총부가세액' ? r[2] : val);
+        if (String(r[0] || '').trim() === '총부가세액') vatIn = parseNum(r[1]);
+      }
+      const dRows = XLSX.utils.sheet_to_json(detWs, { header: 1, defval: null });
+      let cnt = 0, storeOrd = 0;
+      for (const r of dRows) {
+        if (!r || !/^\d+$/.test(String(r[0] || '').trim())) continue;
+        cnt++;
+        if (String(r[5] || '').trim() === '가게배달') storeOrd += parseNum(r[6]);
+      }
+      const estAgency = storeOrd > 0 ? Math.max(1, Math.round(storeOrd / 30000)) * 4950 : 0;
+      return { name: '요기요', count: cnt, order, deposit: dep, ad, coupon: cp, vatIn, agency: estAgency };
+    }
+    throw new Error('지원하지 않는 플랫폼');
+  }
+
+  function togglePlanB() {
+    document.getElementById('planb-box').classList.toggle('open');
+  }
+
+  function applyPlanB() {
+    const ord = parseNum(document.getElementById('pb-order').value);
+    const dep = parseNum(document.getElementById('pb-dep').value);
+    if (ord <= 0) { showStatus('총 주문금액을 먼저 입력해 주세요.', true); return; }
+    clearRealIfSample();
+    const names = { coupang: '쿠팡이츠', baemin: '배달의민족', yogiyo: '요기요' };
+    DATA[curPlat] = { name: names[curPlat] + ' (직접입력)', count: 1, order: ord, deposit: dep, ad: 0, coupon: 0, vatIn: 0, agency: 0 };
+    document.getElementById('dot-' + curPlat).textContent = ' ✓';
+    showStatus(`✅ ${names[curPlat]} 직접 입력 반영 완료!`, false);
+    renderAll();
+  }
+
+  function loadSampleData() {
+    isSampleMode = true;
+    DATA.coupang = JSON.parse(JSON.stringify(SAMPLE_DATA.coupang));
+    DATA.baemin  = JSON.parse(JSON.stringify(SAMPLE_DATA.baemin));
+    DATA.yogiyo  = JSON.parse(JSON.stringify(SAMPLE_DATA.yogiyo));
+    ['coupang', 'baemin', 'yogiyo'].forEach(k => document.getElementById('dot-' + k).textContent = '');
+    showStatus('📊 소곱놀이 11월 3사 실측 예시를 불러왔습니다. 내 매장 파일을 올리면 바로 내 숫자로 바뀝니다.', false);
+    renderAll();
+  }
+
+  function getAgg() {
+    const active = ['coupang', 'baemin', 'yogiyo'].map(k => ({ key: k, d: DATA[k] })).filter(x => x.d);
+    let totalOrd = 0, totalDep = 0, totalAd = 0, totalCp = 0, totalVatIn = 0, totalAgency = 0;
+    for (const x of active) {
+      totalOrd += x.d.order; totalDep += x.d.deposit;
+      totalAd  += x.d.ad;    totalCp  += x.d.coupon;
+      totalVatIn += x.d.vatIn; totalAgency += x.d.agency;
+    }
+    return { active, totalOrd, totalDep, totalAd, totalCp, totalMkt: totalAd + totalCp, totalVatIn, totalAgency };
+  }
+
+  function renderCards(agg) {
+    const box = document.getElementById('platform-cards');
+    box.innerHTML = '';
+    for (const { key, d } of agg.active) {
+      const mkt = d.ad + d.coupon;
+      const mktPct = d.order > 0 ? ((mkt / d.order) * 100).toFixed(2) : '0.0';
+      const per100 = d.order > 0 ? Math.round((d.deposit / d.order) * 100) : 0;
+      let badgeCls = 'badge-good', badgeTxt = `마케팅 ${mktPct}% 적정`;
+      if (parseFloat(mktPct) > 20) { badgeCls = 'badge-danger'; badgeTxt = `마케팅 ${mktPct}% 무리 ⚠️`; }
+      else if (parseFloat(mktPct) > 10) { badgeCls = 'badge-warn'; badgeTxt = `마케팅 ${mktPct}% 주의`; }
+
+      let subHtml = '';
+      if (d.subShops) {
+        subHtml = `<div class="sub-shops">` + d.subShops.map(s => {
+          const sp = Math.round((s.deposit / s.order) * 100);
+          return `<div class="sub-shop">
+            <div class="sub-shop-head"><span class="sub-shop-name">${s.name} (${s.count}건)</span></div>
+            <div class="p-rows">
+              <div class="p-row"><span class="k">주문</span><span class="v">${fmt(s.order)}</span></div>
+              <div class="p-row"><span class="k">마케팅비</span><span class="v">-${fmt(s.ad + s.coupon)}</span></div>
+              <div class="p-row total"><span class="k">100원 중 ${sp}원</span><span class="v">${fmt(s.deposit)}</span></div>
+            </div>
+          </div>`;
+        }).join('') + `</div>`;
+      }
+
+      const card = document.createElement('article');
+      card.className = 'p-card';
+      card.innerHTML = `
+        <div class="p-head">
+          <div class="p-title"><span class="p-dot dot-${key}"></span>${d.name} (${d.count}건)</div>
+          <span class="badge ${badgeCls}">${badgeTxt}</span>
+        </div>
+        <div class="p-rows">
+          <div class="p-row"><span class="k">총 주문금액 (부가세 포함)</span><span class="v">${fmt(d.order)}</span></div>
+          <div class="p-row"><span class="k">추가 광고비</span><span class="v">${d.ad ? '-' + fmt(d.ad) : '0원'}</span></div>
+          <div class="p-row"><span class="k">가게부담 할인·쿠폰</span><span class="v">${d.coupon ? '-' + fmt(d.coupon) : '0원'}</span></div>
+          <div class="p-row"><span class="k">수수료·기타 차감</span><span class="v">-${fmt(Math.max(0, d.order - d.deposit - mkt))}</span></div>
+          <div class="p-row total"><span class="k">통장 실입금 (100원 중 ${per100}원)</span><span class="v">${fmt(d.deposit)}</span></div>
+        </div>
+        ${subHtml}
+      `;
+      box.appendChild(card);
+    }
+  }
+
+  function renderAll() {
+    const agg = getAgg();
+    document.getElementById('sum-title').textContent = isSampleMode ? '통장 입금 합계 (예시 체험 중)' : `통장 입금 합계 (${agg.active.length}개 플랫폼)`;
+    document.getElementById('sum-deposit').textContent = fmt(agg.totalDep);
+    document.getElementById('sum-order').textContent = fmt(agg.totalOrd);
+    const per100 = agg.totalOrd > 0 ? Math.round((agg.totalDep / agg.totalOrd) * 100) : 0;
+    document.getElementById('sum-rate').textContent = `${per100}원`;
+    document.getElementById('sum-mkt').textContent = fmt(agg.totalMkt);
+
+    renderCards(agg);
+    recalc(agg);
+  }
+
+  function parseMoney(str) {
+    const c = String(str || '').replace(/[^0-9]/g, '');
+    return c ? parseInt(c, 10) : 0;
+  }
+  function formatInputMoney(el, val) { el.value = val > 0 ? val.toLocaleString('ko-KR') : ''; }
+
+  function recalc(aggOpt) {
+    const agg = aggOpt || getAgg();
+    const matPct = Math.max(0, Math.min(100, parseFloat(document.getElementById('in-mat').value) || 37));
+    const rent = parseMoney(document.getElementById('in-rent').value);
+    const util = parseMoney(document.getElementById('in-util').value);
+    const etc  = parseMoney(document.getElementById('in-etc').value);
+    const hall = parseMoney(document.getElementById('in-hall').value);
+    const labor = parseMoney(document.getElementById('in-labor').value);
+
+    const S = agg.totalOrd;
+    const feeTotal = Math.max(0, S - agg.totalDep);
+    const matCost = Math.round(S * (matPct / 100));
+    const vatOut = Math.round(S / 11);
+    const vatNet = Math.max(0, vatOut - agg.totalVatIn);
+    const preSga = agg.totalDep - agg.totalAgency - matCost - vatNet;
+
+    const deliveryRatio = hall > 0 && S > 0 ? S / (S + hall) : 1;
+    const allocLabor = Math.round(labor * deliveryRatio);
+    const finalProfit = preSga - (rent + util + etc + allocLabor);
+    const per100Dep = S > 0 ? Math.round((agg.totalDep / S) * 100) : 0;
+    const per100Net = S > 0 ? Math.round((finalProfit / S) * 100) : 0;
+
+    document.getElementById('r-subtitle').textContent = (isSampleMode ? '예시 데이터 · ' : '내 매장 실측 · ') + '부가세 포함 기준';
+    document.getElementById('r-order').textContent = fmt(S);
+    document.getElementById('r-fee').textContent = '-' + fmt(feeTotal);
+    document.getElementById('r-dep-lbl').textContent = `통장 실입금 (100원 중 ${per100Dep}원)`;
+    document.getElementById('r-dep').textContent = fmt(agg.totalDep);
+    document.getElementById('r-agency').textContent = agg.totalAgency ? '-' + fmt(agg.totalAgency) : '0원';
+    document.getElementById('r-mat-pct').textContent = matPct;
+    document.getElementById('r-mat-amt').textContent = '-' + fmt(matCost);
+    document.getElementById('r-vat').textContent = '-' + fmt(vatNet);
+    document.getElementById('v-out').textContent = fmt(vatOut);
+    document.getElementById('v-in').textContent = '-' + fmt(agg.totalVatIn);
+    document.getElementById('v-net').textContent = fmt(vatNet);
+    document.getElementById('r-pre-sga').textContent = fmt(preSga);
+
+    document.getElementById('sga-lock-note').style.display = (!isSampleMode && agg.active.length === 1 && hall === 0) ? 'block' : 'none';
+
+    document.getElementById('r-rent').textContent = rent ? '-' + fmt(rent) : '0원';
+    document.getElementById('r-util').textContent = util ? '-' + fmt(util) : '0원';
+    document.getElementById('r-etc').textContent = etc ? '-' + fmt(etc) : '0원';
+    document.getElementById('r-labor').textContent = allocLabor ? '-' + fmt(allocLabor) : '0원';
+
+    const pctLabel = (deliveryRatio * 100).toFixed(1);
+    document.getElementById('r-labor-sub').textContent = hall > 0 ? `사장님 제외 · 배달 비율 ${pctLabel}% 배분` : '사장님 본인 인건비 제외 · 100% 반영';
+    document.getElementById('alloc-info').textContent = hall > 0
+      ? `배달(${fmt(S)}) : 홀(${fmt(hall)}) 비율로 직원 인건비의 ${pctLabel}%(${fmt(allocLabor)}) 반영`
+      : '홀매출이 0원이므로 직원 인건비 100%가 반영됩니다.';
+
+    const fb = document.getElementById('r-final-box');
+    fb.classList.toggle('loss', finalProfit < 0);
+    document.getElementById('r-final-amt').textContent = fmt(finalProfit);
+    document.getElementById('r-margin-sub').textContent = per100Net >= 0
+      ? `100원 팔면 ${per100Net}원 남음`
+      : `100원 팔면 ${Math.abs(per100Net)}원 손해`;
+
+    const mktPct = S > 0 ? ((agg.totalMkt / S) * 100).toFixed(1) : '0.0';
+    const ad10 = Math.round(S * 0.10);
+    document.getElementById('ad-shock-box').innerHTML =
+      `💡 <strong>광고비 체감 기준</strong><br>` +
+      `재료비 30%에 광고비 10%(${fmt(ad10)})만 써도 부가세·월세·인건비 빼면 남는 돈이 거의 없어요. ` +
+      `(현재 마케팅비 ${fmt(agg.totalMkt)} · 매출의 ${mktPct}%)`;
+  }
+
+  function switchTab(name) {
+    document.getElementById('tab-cash').classList.toggle('active', name === 'cash');
+    document.getElementById('tab-pnl').classList.toggle('active', name === 'pnl');
+    document.getElementById('panel-cash').classList.toggle('active', name === 'cash');
+    document.getElementById('panel-pnl').classList.toggle('active', name === 'pnl');
+  }
+  function toggleVat() {
+    const open = document.getElementById('vat-detail').classList.toggle('open');
+    document.getElementById('vat-arrow').textContent = open ? '접기 ▴' : '펼치기 ▾';
+  }
+  function onMatInput() {
+    document.getElementById('in-mat-range').value = Math.max(15, Math.min(65, parseFloat(document.getElementById('in-mat').value) || 37));
+    recalc();
+  }
+  function onMatRange() {
+    document.getElementById('in-mat').value = document.getElementById('in-mat-range').value;
+    recalc();
+  }
+  function onMoneyInput(k, el) { formatInputMoney(el, parseMoney(el.value)); recalc(); }
+  function addMoney(k, d) { const el = document.getElementById('in-' + k); formatInputMoney(el, parseMoney(el.value) + d); recalc(); }
+  function clearMoney(k) { document.getElementById('in-' + k).value = ''; recalc(); }
+  function resetInputs() {
+    document.getElementById('in-mat').value = '37';
+    document.getElementById('in-mat-range').value = '37';
+    ['rent', 'util', 'etc', 'hall', 'labor'].forEach(k => document.getElementById('in-' + k).value = '');
+    recalc();
+  }
+  function copyFeedback() {
+    const txt = document.getElementById('fb-text').value.trim();
+    if (!txt) { alert('막히신 부분이나 소감을 한 줄 적어 주세요!'); return; }
+    if (navigator.clipboard) navigator.clipboard.writeText(txt);
+    alert('복사됐습니다! 커뮤니티 댓글이나 채팅창에 그대로 붙여넣어 주세요.');
+  }
+
+  // Init
+  selectPlat('coupang');
+  loadSampleData();
+</script>
+</body>
+</html>
