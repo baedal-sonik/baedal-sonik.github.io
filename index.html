@@ -401,7 +401,7 @@
       <button type="button" class="btn-apply" onclick="applyPlanB()">선택한 플랫폼에 2칸 숫자 바로 넣기</button>
     </div>
 
-    <div class="status-msg" id="upload-status"></div>
+    <div class="status-msg" id="upload-status" style="white-space:pre-line;"></div>
     <div style="margin-top:10px; padding:10px 12px; border-radius:10px; background:#EFF6FF; border:1px solid #BFDBFE; font-size:13px; color:#1E3A8A; line-height:1.5;">
       📌 <strong>파일을 올리신 뒤에는?</strong> 바로 아래 <strong>[1장 · 통장 들어온 돈]</strong>에서 입금액과 광고비를 먼저 확인하시고, 아래 <strong>[2장 · 진짜 남는 돈 계산하러 가기 →]</strong> 버튼을 눌러 재료비·월세·인건비를 넣으면 실제 남는 돈이 계산됩니다.
     </div>
@@ -700,8 +700,26 @@
     if (!file) return;
     const reader = new FileReader();
     reader.onload = function(e) {
+      const u8 = new Uint8Array(e.target.result);
+      const isOle2 = u8.length >= 4 && u8[0] === 0xD0 && u8[1] === 0xCF && u8[2] === 0x11 && u8[3] === 0xE0;
+      const openPlanBWithGuide = (msg) => {
+        showStatus(msg, true);
+        const pb = document.getElementById('planb-box');
+        pb.classList.add('open');
+        pb.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setTimeout(() => { try { document.getElementById('pb-order').focus(); } catch (_) {} }, 250);
+      };
+      if (isOle2 && curPlat === 'baemin') {
+        openPlanBWithGuide(
+          '🔒 배민 이메일 파일은 생년월일 6자리 암호로 보호되어 있어 바로 읽을 수 없어요.\n' +
+          '👉 방법 1 (가장 빠름): 바로 위 [숫자 2칸 직접 입력]에 총 주문금액과 입금액만 넣으시면 10초 만에 계산됩니다.\n' +
+          '👉 방법 2: 핸드폰에서 파일을 열어 생년월일 6자리로 암호를 푼 뒤 새 파일로 저장해서 다시 올려 주세요.'
+        );
+        ev.target.value = '';
+        return;
+      }
       try {
-        const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+        const wb = XLSX.read(u8, { type: 'array' });
         const parsed = parseWorkbook(curPlat, wb);
         clearRealIfSample();
         DATA[curPlat] = parsed;
@@ -714,11 +732,14 @@
         renderAll();
       } catch (err) {
         const msg = String(err && err.message || err);
-        if (/password|encrypt/i.test(msg)) {
-          showStatus('🔒 파일에 암호가 걸려 있어요. 아래 "숫자 2칸 직접 입력"을 쓰시면 암호 없이 10초 만에 계산됩니다!', true);
-          document.getElementById('planb-box').classList.add('open');
+        if (isOle2 || /password|encrypt|cfb/i.test(msg) || curPlat === 'baemin') {
+          openPlanBWithGuide(
+            '🔒 생년월일 6자리 암호로 보호된 파일이라 바로 읽을 수 없어요.\n' +
+            '👉 방법 1 (가장 빠름): 바로 위 [숫자 2칸 직접 입력]에 총 주문금액과 입금액만 넣으시면 10초 만에 계산됩니다.\n' +
+            '👉 방법 2: 핸드폰에서 파일을 열어 생년월일 6자리로 암호를 푼 뒤 새 파일로 저장해서 다시 올려 주세요.'
+          );
         } else {
-          showStatus('⚠️ 파일 형식을 인식하지 못했어요: ' + msg + ' (아래 2칸 직접 입력을 이용해 보세요)', true);
+          openPlanBWithGuide('⚠️ 파일 형식을 인식하지 못했어요: ' + msg + '\n👉 바로 위 [숫자 2칸 직접 입력]을 이용해 보세요.');
         }
       }
       ev.target.value = '';
