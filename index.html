@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>배달매장 손익·광고비 진단기 — 컴퓨터 잘 몰라도 따라만 하면 됩니다</title>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx-populate/browser/xlsx-populate.min.js"></script>
 <style>
   :root {
     --bg: #f4f1ea;
@@ -392,13 +393,44 @@
       <input type="file" id="file-input" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleFileSelect(event)">
     </div>
 
-    <button type="button" class="planb-toggle" onclick="togglePlanB()">파일 받기 어려우시면? 숫자 2칸만 직접 입력하기 ▾</button>
-    <div class="planb-box" id="planb-box">
-      <div class="planb-grid">
-        <input type="text" inputmode="numeric" id="pb-order" class="mini-input" placeholder="총 주문금액 (원)">
-        <input type="text" inputmode="numeric" id="pb-dep" class="mini-input" placeholder="통장 입금액 (원)">
+    <!-- Inline Password Box for Encrypted Baemin Excel -->
+    <div id="pw-box" style="display:none; margin-top:12px; padding:14px; border-radius:12px; background:#FFFBEB; border:1.5px solid #F59E0B;">
+      <div style="font-size:14px; font-weight:700; color:#92400E; margin-bottom:4px;">🔒 암호로 보호된 파일이에요 (생년월일 6자리)</div>
+      <div style="font-size:12.5px; color:#78350F; margin-bottom:10px; line-height:1.45;">
+        배민 정산명세서는 사장님 생년월일 6자리(예: 710428)로 잠겨 있어요. 내 기기 안에서만 풀리니 안심하고 입력해 주세요.
       </div>
-      <button type="button" class="btn-apply" onclick="applyPlanB()">선택한 플랫폼에 2칸 숫자 바로 넣기</button>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <input type="password" inputmode="numeric" id="pw-input" class="mini-input" style="flex:1; margin:0;" placeholder="생년월일 6자리 (예: 710428)" onkeydown="if(event.key==='Enter') unlockEncryptedFile()">
+        <button type="button" class="btn-apply" style="width:auto; white-space:nowrap; margin:0; padding:10px 14px;" onclick="unlockEncryptedFile()">암호 풀고 계산하기</button>
+      </div>
+      <div id="pw-err" style="display:none; margin-top:8px; font-size:12.5px; font-weight:600; color:#DC2626;"></div>
+    </div>
+
+    <button type="button" class="planb-toggle" onclick="togglePlanB()">파일 받기 어려우시면? 숫자 직접 입력하기 ▾</button>
+    <div class="planb-box" id="planb-box">
+      <div id="planb-normal">
+        <div class="planb-grid">
+          <input type="text" inputmode="numeric" id="pb-order" class="mini-input" placeholder="총 주문금액 (원)">
+          <input type="text" inputmode="numeric" id="pb-dep" class="mini-input" placeholder="통장 입금액 (원)">
+        </div>
+      </div>
+      <div id="planb-baemin" style="display:none;">
+        <div style="font-size:12px; color:#57534E; margin-bottom:8px; line-height:1.4;">
+          배민 정산서는 <strong>주문중개</strong>와 <strong>배달</strong>로 나뉘어 있어요. 각각 적으면 자동으로 합산됩니다. (한쪽만 있으면 한쪽만 적어 주세요)
+        </div>
+        <div style="font-size:12px; font-weight:700; color:#191816; margin-bottom:4px;">① 주문중개</div>
+        <div class="planb-grid" style="margin-bottom:8px;">
+          <input type="text" inputmode="numeric" id="pb-bm-j-ord" class="mini-input" placeholder="주문중개 주문금액 (원)" oninput="updateBaeminSumPreview()">
+          <input type="text" inputmode="numeric" id="pb-bm-j-dep" class="mini-input" placeholder="주문중개 입금액 (원)" oninput="updateBaeminSumPreview()">
+        </div>
+        <div style="font-size:12px; font-weight:700; color:#191816; margin-bottom:4px;">② 배달 (한집·알뜰)</div>
+        <div class="planb-grid" style="margin-bottom:8px;">
+          <input type="text" inputmode="numeric" id="pb-bm-b-ord" class="mini-input" placeholder="배달 주문금액 (원)" oninput="updateBaeminSumPreview()">
+          <input type="text" inputmode="numeric" id="pb-bm-b-dep" class="mini-input" placeholder="배달 입금액 (원)" oninput="updateBaeminSumPreview()">
+        </div>
+        <div id="pb-bm-preview" style="font-size:12.5px; font-weight:700; color:#2563EB; margin-bottom:8px;">자동 합산: 주문 0원 · 입금 0원</div>
+      </div>
+      <button type="button" class="btn-apply" onclick="applyPlanB()">선택한 플랫폼에 숫자 바로 넣기</button>
     </div>
 
     <div class="status-msg" id="upload-status" style="white-space:pre-line;"></div>
@@ -679,6 +711,9 @@
     ['coupang', 'baemin', 'yogiyo'].forEach(k => {
       document.getElementById('ptab-' + k).classList.toggle('active', k === p);
     });
+    const isBm = (p === 'baemin');
+    document.getElementById('planb-normal').style.display = isBm ? 'none' : 'block';
+    document.getElementById('planb-baemin').style.display = isBm ? 'block' : 'none';
     renderStep();
   }
 
@@ -695,51 +730,86 @@
     }
   }
 
+  let pendingEncryptedBuffer = null;
+
+  function applyParsedWorkbook(wb) {
+    const parsed = parseWorkbook(curPlat, wb);
+    clearRealIfSample();
+    DATA[curPlat] = parsed;
+    document.getElementById('dot-' + curPlat).textContent = ' ✓';
+    const uploadedCount = ['coupang','baemin','yogiyo'].filter(k => DATA[k]).length;
+    const nextHint = uploadedCount >= 3
+      ? '3개 파일이 모두 올라갔어요! 아래 [1장 · 통장 들어온 돈]과 [2장 · 진짜 남는 돈]에서 결과를 확인하세요.'
+      : '다른 플랫폼 파일을 더 올리시거나, 아래 [1장 · 통장 들어온 돈]에서 바로 결과를 확인하세요!';
+    showStatus(`✅ ${parsed.name} 파일 읽기 완료! (${parsed.count}건 · 주문 ${fmt(parsed.order)} → 입금 ${fmt(parsed.deposit)}) — ${nextHint}`, false);
+    renderAll();
+  }
+
+  function showPasswordBox(buf) {
+    pendingEncryptedBuffer = buf;
+    document.getElementById('pw-err').style.display = 'none';
+    document.getElementById('pw-input').value = '';
+    const box = document.getElementById('pw-box');
+    box.style.display = 'block';
+    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => { try { document.getElementById('pw-input').focus(); } catch (_) {} }, 250);
+  }
+
+  async function unlockEncryptedFile() {
+    if (!pendingEncryptedBuffer) return;
+    const pw = String(document.getElementById('pw-input').value || '').trim();
+    const errEl = document.getElementById('pw-err');
+    if (!pw) {
+      errEl.textContent = '생년월일 6자리를 입력해 주세요.';
+      errEl.style.display = 'block';
+      document.getElementById('pw-input').focus();
+      return;
+    }
+    try {
+      if (typeof XlsxPopulate === 'undefined') throw new Error('복호화 라이브러리를 불러오는 중입니다. 잠시 후 다시 눌러 주세요.');
+      const xwb = await XlsxPopulate.fromDataAsync(pendingEncryptedBuffer, { password: pw });
+      const decBytes = await xwb.outputAsync({ type: 'uint8array' });
+      const wb = XLSX.read(decBytes, { type: 'array' });
+      document.getElementById('pw-box').style.display = 'none';
+      pendingEncryptedBuffer = null;
+      applyParsedWorkbook(wb);
+    } catch (err) {
+      errEl.textContent = '생년월일 6자리가 맞지 않아요. 다시 입력해 주세요';
+      errEl.style.display = 'block';
+      document.getElementById('pw-input').select();
+    }
+  }
+
   function handleFileSelect(ev) {
     const file = ev.target.files && ev.target.files[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = function(e) {
-      const u8 = new Uint8Array(e.target.result);
+      const buf = e.target.result;
+      const u8 = new Uint8Array(buf);
       const isOle2 = u8.length >= 4 && u8[0] === 0xD0 && u8[1] === 0xCF && u8[2] === 0x11 && u8[3] === 0xE0;
       const openPlanBWithGuide = (msg) => {
         showStatus(msg, true);
         const pb = document.getElementById('planb-box');
         pb.classList.add('open');
         pb.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        setTimeout(() => { try { document.getElementById('pb-order').focus(); } catch (_) {} }, 250);
       };
-      if (isOle2 && curPlat === 'baemin') {
-        openPlanBWithGuide(
-          '🔒 배민 이메일 파일은 생년월일 6자리 암호로 보호되어 있어 바로 읽을 수 없어요.\n' +
-          '👉 방법 1 (가장 빠름): 바로 위 [숫자 2칸 직접 입력]에 총 주문금액과 입금액만 넣으시면 10초 만에 계산됩니다.\n' +
-          '👉 방법 2: 핸드폰에서 파일을 열어 생년월일 6자리로 암호를 푼 뒤 새 파일로 저장해서 다시 올려 주세요.'
-        );
+      if (isOle2) {
+        showPasswordBox(buf);
         ev.target.value = '';
         return;
       }
       try {
         const wb = XLSX.read(u8, { type: 'array' });
-        const parsed = parseWorkbook(curPlat, wb);
-        clearRealIfSample();
-        DATA[curPlat] = parsed;
-        document.getElementById('dot-' + curPlat).textContent = ' ✓';
-        const uploadedCount = ['coupang','baemin','yogiyo'].filter(k => DATA[k]).length;
-        const nextHint = uploadedCount >= 3
-          ? '3개 파일이 모두 올라갔어요! 아래 [1장 · 통장 들어온 돈]과 [2장 · 진짜 남는 돈]에서 결과를 확인하세요.'
-          : '다른 플랫폼 파일을 더 올리시거나, 아래 [1장 · 통장 들어온 돈]에서 바로 결과를 확인하세요!';
-        showStatus(`✅ ${parsed.name} 파일 읽기 완료! (${parsed.count}건 · 주문 ${fmt(parsed.order)} → 입금 ${fmt(parsed.deposit)}) — ${nextHint}`, false);
-        renderAll();
+        document.getElementById('pw-box').style.display = 'none';
+        pendingEncryptedBuffer = null;
+        applyParsedWorkbook(wb);
       } catch (err) {
         const msg = String(err && err.message || err);
-        if (isOle2 || /password|encrypt|cfb/i.test(msg) || curPlat === 'baemin') {
-          openPlanBWithGuide(
-            '🔒 생년월일 6자리 암호로 보호된 파일이라 바로 읽을 수 없어요.\n' +
-            '👉 방법 1 (가장 빠름): 바로 위 [숫자 2칸 직접 입력]에 총 주문금액과 입금액만 넣으시면 10초 만에 계산됩니다.\n' +
-            '👉 방법 2: 핸드폰에서 파일을 열어 생년월일 6자리로 암호를 푼 뒤 새 파일로 저장해서 다시 올려 주세요.'
-          );
+        if (/password|encrypt|cfb/i.test(msg)) {
+          showPasswordBox(buf);
         } else {
-          openPlanBWithGuide('⚠️ 파일 형식을 인식하지 못했어요: ' + msg + '\n👉 바로 위 [숫자 2칸 직접 입력]을 이용해 보세요.');
+          openPlanBWithGuide('⚠️ 파일 형식을 인식하지 못했어요: ' + msg + '\n👉 바로 위 [숫자 직접 입력하기]를 이용해 보세요.');
         }
       }
       ev.target.value = '';
@@ -818,15 +888,29 @@
     document.getElementById('planb-box').classList.toggle('open');
   }
 
+  function updateBaeminSumPreview() {
+    const jOrd = parseNum(document.getElementById('pb-bm-j-ord').value);
+    const jDep = parseNum(document.getElementById('pb-bm-j-dep').value);
+    const bOrd = parseNum(document.getElementById('pb-bm-b-ord').value);
+    const bDep = parseNum(document.getElementById('pb-bm-b-dep').value);
+    document.getElementById('pb-bm-preview').textContent = `자동 합산: 주문 ${fmt(jOrd + bOrd)} · 입금 ${fmt(jDep + bDep)}`;
+  }
+
   function applyPlanB() {
-    const ord = parseNum(document.getElementById('pb-order').value);
-    const dep = parseNum(document.getElementById('pb-dep').value);
+    let ord = 0, dep = 0;
+    if (curPlat === 'baemin') {
+      ord = parseNum(document.getElementById('pb-bm-j-ord').value) + parseNum(document.getElementById('pb-bm-b-ord').value);
+      dep = parseNum(document.getElementById('pb-bm-j-dep').value) + parseNum(document.getElementById('pb-bm-b-dep').value);
+    } else {
+      ord = parseNum(document.getElementById('pb-order').value);
+      dep = parseNum(document.getElementById('pb-dep').value);
+    }
     if (ord <= 0) { showStatus('총 주문금액을 먼저 입력해 주세요.', true); return; }
     clearRealIfSample();
     const names = { coupang: '쿠팡이츠', baemin: '배달의민족', yogiyo: '요기요' };
     DATA[curPlat] = { name: names[curPlat] + ' (직접입력)', count: 1, order: ord, deposit: dep, ad: 0, coupon: 0, vatIn: 0, agency: 0 };
     document.getElementById('dot-' + curPlat).textContent = ' ✓';
-    showStatus(`✅ ${names[curPlat]} 직접 입력 반영 완료!`, false);
+    showStatus(`✅ ${names[curPlat]} 직접 입력 반영 완료! (주문 ${fmt(ord)} → 입금 ${fmt(dep)})`, false);
     renderAll();
   }
 
