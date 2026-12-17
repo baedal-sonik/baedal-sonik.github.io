@@ -417,21 +417,21 @@
   <section id="panel-cash" class="panel active">
     <div class="summary-box">
       <div class="summary-top">
-        <span class="summary-label" id="sum-title">통장 입금 합계 (예시 체험 중)</span>
-        <span class="summary-main" id="sum-deposit">4,780,000원</span>
+        <span class="summary-label" id="sum-title">통장 입금 합계</span>
+        <span class="summary-main" id="sum-deposit">0원</span>
       </div>
       <div class="summary-grid">
         <div class="sg-item">
           <div class="k">총 주문금액</div>
-          <div class="v" id="sum-order">6,000,000원</div>
+          <div class="v" id="sum-order">0원</div>
         </div>
         <div class="sg-item">
           <div class="k">100원 팔면 입금</div>
-          <div class="v" id="sum-rate">80원</div>
+          <div class="v" id="sum-rate">0원</div>
         </div>
         <div class="sg-item">
           <div class="k">마케팅비 합계</div>
-          <div class="v" id="sum-mkt">240,000원</div>
+          <div class="v" id="sum-mkt">0원</div>
         </div>
       </div>
     </div>
@@ -447,33 +447,33 @@
       <div class="receipt">
         <div class="receipt-head">
           <div class="r-title">🧾 내 매장 손익 영수증</div>
-          <div class="r-sub" id="r-subtitle">부가세 포함 기준 · 예시 데이터</div>
+          <div class="r-sub" id="r-subtitle">부가세 포함 기준</div>
         </div>
 
         <div class="r-line">
           <span class="k">① 총 주문금액</span>
-          <span class="v" id="r-order">6,000,000원</span>
+          <span class="v" id="r-order">0원</span>
         </div>
         <div class="r-line minus">
           <span class="k">② 플랫폼 수수료·광고·할인</span>
-          <span class="v" id="r-fee">-1,220,000원</span>
+          <span class="v" id="r-fee">0원</span>
         </div>
         <div class="r-line subtotal">
-          <span class="k" id="r-dep-lbl">통장 실입금 (100원 중 80원)</span>
-          <span class="v" id="r-dep">4,780,000원</span>
+          <span class="k" id="r-dep-lbl">통장 실입금 (100원 중 0원)</span>
+          <span class="v" id="r-dep">0원</span>
         </div>
 
         <div class="r-line minus">
           <span class="k">③ 가게배달 대행비 추정<small id="r-agency-sub">가게배달 건수 × 4,950원(부가세 포함)</small></span>
-          <span class="v" id="r-agency">-54,450원</span>
+          <span class="v" id="r-agency">0원</span>
         </div>
         <div class="r-line minus">
           <span class="k">④ 원재료비 (<span id="r-mat-pct">37</span>%)<small>메인재료·부재료·포장비</small></span>
-          <span class="v" id="r-mat-amt">-2,220,000원</span>
+          <span class="v" id="r-mat-amt">0원</span>
         </div>
         <div class="r-line minus">
           <span class="k">⑤ 부가세 예상 차감</span>
-          <span class="v" id="r-vat">-440,455원</span>
+          <span class="v" id="r-vat">0원</span>
         </div>
 
         <button class="vat-toggle" type="button" onclick="toggleVat()">
@@ -481,14 +481,14 @@
           <span id="vat-arrow">펼치기 ▾</span>
         </button>
         <div class="vat-detail" id="vat-detail">
-          <div class="r-line"><span class="k">매출 부가세 (주문금액 ÷ 11)</span><span class="v" id="v-out">545,455원</span></div>
-          <div class="r-line minus"><span class="k">플랫폼 매입 부가세 공제</span><span class="v" id="v-in">-105,000원</span></div>
-          <div class="r-line subtotal"><span class="k">낼 부가세 (참고)</span><span class="v" id="v-net">440,455원</span></div>
+          <div class="r-line"><span class="k">매출 부가세 (주문금액 ÷ 11)</span><span class="v" id="v-out">0원</span></div>
+          <div class="r-line minus"><span class="k">플랫폼 매입 부가세 공제</span><span class="v" id="v-in">0원</span></div>
+          <div class="r-line subtotal"><span class="k">낼 부가세 (참고)</span><span class="v" id="v-net">0원</span></div>
         </div>
 
         <div class="r-line subtotal">
           <span class="k">월세·전기·인건비 등 빼기 전 남는 돈</span>
-          <span class="v" id="r-pre-sga">2,065,095원</span>
+          <span class="v" id="r-pre-sga">0원</span>
         </div>
 
         <div id="sga-lock-note" class="inline-note warn" style="display:none; margin: 8px 0;">
@@ -506,9 +506,9 @@
         <div class="r-final" id="r-final-box">
           <div class="lbl">
             실제 남는 돈
-            <small id="r-margin-sub">100원 팔면 34원 남음</small>
+            <small id="r-margin-sub">100원 팔면 0원 남음</small>
           </div>
-          <div class="amt" id="r-final-amt">2,065,095원</div>
+          <div class="amt" id="r-final-amt">0원</div>
         </div>
 
         <div class="inline-note warn" id="ad-shock-box" style="margin-top: 12px;"></div>
@@ -618,7 +618,7 @@
 
   let curPlat = 'coupang';
   let curStep = 0;
-  let isSampleMode = true;
+  let isSampleMode = false;
 
   // Store per-platform parsed data
   const DATA = {
@@ -854,6 +854,7 @@
   function renderCards(agg) {
     const box = document.getElementById('platform-cards');
     box.innerHTML = '';
+    if (agg.active.length === 0) return;
     for (const { key, d } of agg.active) {
       const mkt = d.ad + d.coupon;
       const mktPct = d.order > 0 ? ((mkt / d.order) * 100).toFixed(2) : '0.0';
@@ -899,7 +900,9 @@
 
   function renderAll() {
     const agg = getAgg();
-    document.getElementById('sum-title').textContent = isSampleMode ? '통장 입금 합계 (예시 체험 중)' : `통장 입금 합계 (${agg.active.length}개 플랫폼)`;
+    document.getElementById('sum-title').textContent = isSampleMode
+      ? '통장 입금 합계 (예시 체험 중)'
+      : (agg.active.length === 0 ? '통장 입금 합계' : `통장 입금 합계 (${agg.active.length}개 플랫폼)`);
     document.getElementById('sum-deposit').textContent = fmt(agg.totalDep);
     document.getElementById('sum-order').textContent = fmt(agg.totalOrd);
     const per100 = agg.totalOrd > 0 ? Math.round((agg.totalDep / agg.totalOrd) * 100) : 0;
@@ -938,17 +941,19 @@
     const per100Dep = S > 0 ? Math.round((agg.totalDep / S) * 100) : 0;
     const per100Net = S > 0 ? Math.round((finalProfit / S) * 100) : 0;
 
-    document.getElementById('r-subtitle').textContent = (isSampleMode ? '예시 데이터 · ' : '내 매장 실측 · ') + '부가세 포함 기준';
+    document.getElementById('r-subtitle').textContent = agg.active.length === 0
+      ? '부가세 포함 기준'
+      : (isSampleMode ? '예시 데이터 · ' : '내 매장 실측 · ') + '부가세 포함 기준';
     document.getElementById('r-order').textContent = fmt(S);
-    document.getElementById('r-fee').textContent = '-' + fmt(feeTotal);
+    document.getElementById('r-fee').textContent = feeTotal ? '-' + fmt(feeTotal) : '0원';
     document.getElementById('r-dep-lbl').textContent = `통장 실입금 (100원 중 ${per100Dep}원)`;
     document.getElementById('r-dep').textContent = fmt(agg.totalDep);
     document.getElementById('r-agency').textContent = agg.totalAgency ? '-' + fmt(agg.totalAgency) : '0원';
     document.getElementById('r-mat-pct').textContent = matPct;
-    document.getElementById('r-mat-amt').textContent = '-' + fmt(matCost);
-    document.getElementById('r-vat').textContent = '-' + fmt(vatNet);
+    document.getElementById('r-mat-amt').textContent = matCost ? '-' + fmt(matCost) : '0원';
+    document.getElementById('r-vat').textContent = vatNet ? '-' + fmt(vatNet) : '0원';
     document.getElementById('v-out').textContent = fmt(vatOut);
-    document.getElementById('v-in').textContent = '-' + fmt(agg.totalVatIn);
+    document.getElementById('v-in').textContent = agg.totalVatIn ? '-' + fmt(agg.totalVatIn) : '0원';
     document.getElementById('v-net').textContent = fmt(vatNet);
     document.getElementById('r-pre-sga').textContent = fmt(preSga);
 
@@ -1016,7 +1021,7 @@
 
   // Init
   selectPlat('coupang');
-  loadSampleData();
+  renderAll();
 </script>
 </body>
 </html>
