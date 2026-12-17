@@ -838,17 +838,54 @@
     if (plat === 'baemin') {
       const ws = wb.Sheets['상세'] || wb.Sheets[wb.SheetNames[0]];
       const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null });
+      let hdrIdx = -1;
+      for (let i = 0; i < Math.min(12, rows.length); i++) {
+        const rowStr = (rows[i] || []).map(c => String(c || '').replace(/\s+/g, ' ').trim()).join('|');
+        if (rowStr.includes('바로결제주문금액') || rowStr.includes('입금금액') || rowStr.includes('입금 금액')) {
+          hdrIdx = i;
+          break;
+        }
+      }
+      const norm = (v) => String(v || '').replace(/\s+/g, ' ').trim();
+      const hdrRows = hdrIdx >= 0 ? rows.slice(Math.max(0, hdrIdx - 1), Math.min(rows.length, hdrIdx + 2)) : [];
+      const findCol = (pred) => {
+        for (const hr of hdrRows) {
+          if (!hr) continue;
+          for (let c = 0; c < hr.length; c++) {
+            if (pred(norm(hr[c]))) return c;
+          }
+        }
+        return -1;
+      };
+      let idxOrder = findCol(s => s.includes('바로결제주문금액'));
+      if (idxOrder < 0) idxOrder = findCol(s => s === '주문금액' || (s.includes('주문금액') && !s.includes('할인') && !s.includes('차감')));
+      if (idxOrder < 0) idxOrder = 5;
+
+      let idxDep = findCol(s => /\(H\)\s*입금\s*금액/.test(s));
+      if (idxDep < 0) idxDep = findCol(s => s === '입금금액' || s === '입금 금액' || s.includes('입금금액') || s.includes('입금 금액'));
+      if (idxDep < 0) idxDep = 25;
+
+      const idxAd = findCol(s => s.includes('우리가게클릭'));
+      let idxVat = findCol(s => /\(E\)\s*부가세/.test(s));
+      if (idxVat < 0) idxVat = findCol(s => s === '부가세');
+      const idxStore = findCol(s => s.includes('가게배달중개이용료'));
+
+      const startRow = hdrIdx >= 0 ? hdrIdx + 1 : 5;
       let order = 0, dep = 0, ad = 0, vatIn = 0, storeOrd = 0, cnt = 0;
-      for (let i = 5; i < rows.length; i++) {
+      for (let i = startRow; i < rows.length; i++) {
         const r = rows[i];
-        if (!r || !r[0]) continue;
+        if (!r) continue;
+        const c0 = norm(r[0]);
+        if (!c0 || c0.includes('합계') || c0.includes('소계') || c0 === '입금일' || c0 === '정산기준일') continue;
+        const ord = parseNum(r[idxOrder]);
+        const dVal = parseNum(r[idxDep]);
+        if (ord === 0 && dVal === 0 && !/\d/.test(c0)) continue;
         cnt++;
-        const ord = parseNum(r[5]); // F: 바로결제주문금액
         order += ord;
-        dep   += parseNum(r[25]); // Z: (H) 입금금액
-        ad    += Math.abs(parseNum(r[23])); // X: (F) 우리가게클릭
-        vatIn += Math.abs(parseNum(r[22])); // W: (E) 부가세
-        if (parseNum(r[8]) !== 0) storeOrd += ord; // I: 가게배달중개이용료
+        dep   += dVal;
+        if (idxAd >= 0) ad += Math.abs(parseNum(r[idxAd]));
+        if (idxVat >= 0) vatIn += Math.abs(parseNum(r[idxVat]));
+        if (idxStore >= 0 && parseNum(r[idxStore]) !== 0) storeOrd += ord;
       }
       if (cnt === 0) throw new Error('상세 시트 내역을 찾지 못했습니다.');
       const estAgency = storeOrd > 0 ? Math.max(1, Math.round(storeOrd / 60000)) * 4950 : 0;
