@@ -1,6 +1,14 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-9779R6Y5T8"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-9779R6Y5T8');
+</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>배달매장 손익·광고비 진단기 — 컴퓨터 잘 몰라도 따라만 하면 됩니다</title>
@@ -751,6 +759,7 @@
 </div>
 
 <script>
+  function trackEvent(name, params) { try { if (typeof gtag === 'function') gtag('event', name, params || {}); } catch (_) {} }
   const GUIDES = {
     coupang: [
       { title: "네이버에서 '쿠팡이츠 사장님 포털' 검색", desc: "네이버 검색창에 '쿠팡이츠 사장님 포털'을 검색해 로그인하세요." },
@@ -865,6 +874,7 @@
       ? '3개 파일이 모두 올라갔어요! 아래 [1장 · 통장 들어온 돈]과 [2장 · 진짜 남는 돈]에서 결과를 확인하세요.'
       : '다른 플랫폼 파일을 더 올리시거나, 아래 [1장 · 통장 들어온 돈]에서 바로 결과를 확인하세요!';
     showStatus(`✅ ${parsed.name} 파일 읽기 완료! (${parsed.count}건 · 주문 ${fmt(parsed.order)} → 입금 ${fmt(parsed.deposit)}) — ${nextHint}`, false);
+    trackEvent('file_upload_success', { platform: curPlat, order_count: parsed.count, uploaded_platforms: uploadedCount });
     renderAll();
   }
 
@@ -1071,6 +1081,7 @@
     DATA[curPlat] = { name: names[curPlat] + ' (직접입력)', count: 1, order: ord, deposit: dep, ad: 0, coupon: 0, vatIn: 0, agency: 0 };
     document.getElementById('dot-' + curPlat).textContent = ' ✓';
     showStatus(`✅ ${names[curPlat]} 직접 입력 반영 완료! (주문 ${fmt(ord)} → 입금 ${fmt(dep)})`, false);
+    trackEvent('manual_input_apply', { platform: curPlat });
     renderAll();
   }
 
@@ -1081,6 +1092,7 @@
     DATA.yogiyo  = JSON.parse(JSON.stringify(SAMPLE_DATA.yogiyo));
     ['coupang', 'baemin', 'yogiyo'].forEach(k => document.getElementById('dot-' + k).textContent = '');
     showStatus('📊 가상 샘플 매장(3사 합산 600만 원) 예시를 불러왔습니다. 내 매장 파일을 올리면 바로 내 숫자로 바뀝니다.', false);
+    trackEvent('sample_load', { mode: 'monthly' });
     renderAll();
   }
 
@@ -1229,11 +1241,13 @@
       `(현재 마케팅비 ${fmt(agg.totalMkt)} · 매출의 ${mktPct}%)`;
   }
 
+  let curSheetTab = 'cash';
   function switchTab(name) {
     document.getElementById('tab-cash').classList.toggle('active', name === 'cash');
     document.getElementById('tab-pnl').classList.toggle('active', name === 'pnl');
     document.getElementById('panel-cash').classList.toggle('active', name === 'cash');
     document.getElementById('panel-pnl').classList.toggle('active', name === 'pnl');
+    if (name !== curSheetTab) { curSheetTab = name; trackEvent('sheet_tab_switch', { tab: name }); }
   }
   function toggleVat() {
     const open = document.getElementById('vat-detail').classList.toggle('open');
@@ -1267,6 +1281,7 @@
   let curMode = 'monthly';
   let singlePlat = 'baemin';
   let singleMatMode = 'pct';
+  let singleCalcTimer = null;
   const SINGLE_PLAT_DEFAULTS = {
     baemin:  { name: '배달의민족', feePct: 11.88, deliv: 3740, hint: '중개 7.8%+결제 3%·배달비 3,400원 부별(부가세 포함 환산)' },
     coupang: { name: '쿠팡이츠',   feePct: 11.88, deliv: 3740, hint: '중개 7.8%+결제 3%·배달비 3,400원 부별(부가세 포함 환산)' },
@@ -1274,11 +1289,13 @@
   };
 
   function switchMode(mode) {
+    const changed = (mode !== curMode);
     curMode = mode;
     document.getElementById('mode-monthly').style.display = (mode === 'monthly') ? 'block' : 'none';
     document.getElementById('mode-single').style.display = (mode === 'single') ? 'block' : 'none';
     document.getElementById('mode-btn-monthly').classList.toggle('active', mode === 'monthly');
     document.getElementById('mode-btn-single').classList.toggle('active', mode === 'single');
+    if (changed) trackEvent('mode_switch', { mode: mode });
   }
 
   function selectSinglePlat(p) {
@@ -1328,6 +1345,7 @@
     recalcSingle();
   }
   function loadSingleSample() {
+    trackEvent('sample_load', { mode: 'single' });
     selectSinglePlat('baemin');
     formatInputMoney(document.getElementById('s-price'), 20000);
     document.getElementById('s-ad-pct').value = 0;
@@ -1366,6 +1384,15 @@
     box.classList.toggle('neg', finalProfit < 0);
     document.getElementById('s-r-final-amt').textContent = fmt(finalProfit);
     document.getElementById('s-r-margin-sub').textContent = '100원 팔면 ' + profPer100 + '원 남음';
+
+    // 메뉴 1건 계산 실행 추적 (1.5초 디바운스로 과다 발사 방지)
+    clearTimeout(singleCalcTimer);
+    singleCalcTimer = null;
+    if (price > 0) {
+      singleCalcTimer = setTimeout(function () {
+        trackEvent('single_calc_run', { platform: singlePlat, price: price });
+      }, 1500);
+    }
   }
 
   // Init
